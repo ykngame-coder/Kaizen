@@ -3,7 +3,7 @@
 -- séances publiques (user_sessions / user_session_blocks / user_session_exercises)
 -- sous le compte catalogue Supotsu, reliées au programme via program_sessions.
 --
--- Split Poussée / Jambes-Gainage / Tirage, rejoué chaque semaine sur 6 semaines
+-- Split Poussée / Jambes-Gainage / Tirage, rejoué chaque semaine sur 8 semaines
 -- (3 séances/semaine). Progression par variante (régression ↔ progression) notée
 -- dans chaque séance plutôt que par ajout de charge.
 --
@@ -121,18 +121,18 @@ with
   program as (
     insert into public.programs (id, title, author, focus, level, weeks, sessions_per_week, description, price_cents, published)
     values (
-      'prog-calisthenics-supotsu', 'Calisthénie 3 jours', 'Supotsu', 'strength', 'intermediate', 6, 3,
-      'Programme au poids du corps sur 3 séances (Poussée / Jambes-Gainage / Tirage), rejouées chaque semaine pendant 6 semaines. Progression par variantes, matériel minimal (barre de traction + 2 appuis pour les dips).',
+      'prog-calisthenics-supotsu', 'Calisthénie 3 jours', 'Supotsu', 'strength', 'intermediate', 8, 3,
+      'Programme au poids du corps sur 3 séances (Poussée / Jambes-Gainage / Tirage), rejouées chaque semaine pendant 8 semaines. Progression par variantes, matériel minimal (barre de traction + 2 appuis pour les dips).',
       0, true
     )
     returning id
   )
 
--- 6 semaines, les 3 mêmes séances rejouées chaque semaine (Poussée, Jambes, Tirage).
+-- 8 semaines, les 3 mêmes séances rejouées chaque semaine (Poussée, Jambes, Tirage).
 insert into public.program_sessions (program_id, session_id, week_number, "order")
 select p.id, s.id, w.week_number, s.ord
 from program p
-cross join (values (1), (2), (3), (4), (5), (6)) as w(week_number)
+cross join (values (1), (2), (3), (4), (5), (6), (7), (8)) as w(week_number)
 cross join (
   select id, 0 as ord from push_session
   union all
