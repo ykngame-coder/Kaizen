@@ -4,10 +4,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, EmptyState, Icon, Screen, Text, triggerHaptic, useTheme } from '@supotsu/ui';
 import { radii, spacing } from '@supotsu/design-system';
-import { EXERCISE_LIBRARY } from '@supotsu/shared';
+import { EXERCISE_LIBRARY, ladderForExercise } from '@supotsu/shared';
 import { EXERCISES } from '@/features/exercises/catalog';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useSetWorkoutStatus, useWorkoutBlocks, useBlockSets, useCompleteBlock, useCustomExercises, useWorkouts } from '@/lib/data/queries';
+import { useSetWorkoutStatus, useWorkoutBlocks, useBlockSets, useCompleteBlock, useCustomExercises, useLadderHistory, useWorkouts } from '@/lib/data/queries';
 import { clearRunState, loadRunState, saveRunState } from './runStore';
 import { formatClock, supersetPartners, tabataTotalSec } from './blockRunnerEngine';
 import { StrengthRunner } from './StrengthRunner';
@@ -19,6 +19,7 @@ import { ForTimeRunner } from './ForTimeRunner';
 import { HyroxRunner } from './HyroxRunner';
 import { BlockTimeline } from './BlockTimeline';
 import { substituteForLocation } from './circuitRunnerSubstitution';
+import { applyLadderVariants, currentLadderLevels } from './ladderVariants';
 
 const FORMAT_COLOR_KEY: Record<string, 'accentStrength' | 'accentEndurance' | 'accentLime'> = {
   amrap: 'accentStrength',
@@ -97,7 +98,20 @@ export function CircuitRunnerScreen(): React.JSX.Element {
 
   const active = blocks[activeIndex];
   const { data: rawSets = [] } = useBlockSets(active?.id);
-  const sets = useMemo(() => substituteForLocation(rawSets, mode === 'home' ? 'home' : 'gym'), [rawSets, mode]);
+  // Variante d'échelle : le niveau retenu (dernière variante faite), ou le
+  // cran choisi pendant la séance. Chaque série enregistre l'exercice
+  // réellement fait, donc l'historique suit la variante, pas le plan.
+  const { data: ladderHistory = [] } = useLadderHistory();
+  const ladderLevels = useMemo(() => currentLadderLevels(ladderHistory), [ladderHistory]);
+  const [ladderOverrides, setLadderOverrides] = useState<Record<string, string>>({});
+  const sets = useMemo(
+    () => applyLadderVariants(substituteForLocation(rawSets, mode === 'home' ? 'home' : 'gym'), ladderLevels, ladderOverrides),
+    [rawSets, mode, ladderLevels, ladderOverrides],
+  );
+  const changeVariant = (exerciseId: string): void => {
+    const ladder = ladderForExercise(exerciseId);
+    if (ladder) setLadderOverrides((o) => ({ ...o, [ladder.id]: exerciseId }));
+  };
 
   useEffect(() => {
     setRoundsCompleted(0);
@@ -265,7 +279,7 @@ export function CircuitRunnerScreen(): React.JSX.Element {
       </View>
 
       {active.format === 'strength' && !isRepeatingStrength && !hasSuperset ? (
-        <StrengthRunner workoutId={active.workoutId} sets={sets} onBlockFinished={() => void finishActiveBlock()} />
+        <StrengthRunner workoutId={active.workoutId} sets={sets} onBlockFinished={() => void finishActiveBlock()} onChangeVariant={changeVariant} />
       ) : active.format === 'strength' && isRepeatingStrength && !hasSuperset ? (
         <View style={{ flex: 1, gap: spacing[4] }}>
           <View style={{ alignItems: 'center', gap: spacing[3] }}>

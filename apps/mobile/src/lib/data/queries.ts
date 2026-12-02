@@ -17,6 +17,7 @@ import type {
 import type { Challenge, GoalType, MealType, MuscleGroup, SetEntry, UserSessionBlock, UserSessionExercise, Visibility, Workout } from '@supotsu/core';
 import { dedupActivities, estimateActivityHeartRateWindow, estimateWorkoutHeartRateWindow } from '@supotsu/connectors';
 import { matchSessions, type SessionLinkMode } from '@supotsu/engines';
+import { PROGRESSION_LADDERS } from '@supotsu/shared';
 import type {
   ImportedActivity,
   ImportedHealthMetric,
@@ -1219,6 +1220,17 @@ export function useExerciseHistory() {
   });
 }
 
+/** Séries cochées sur les mouvements des échelles de progression — d'où se déduit le niveau retenu. */
+export function useLadderHistory() {
+  const { user } = useAuth();
+  const repo = useRepository();
+  return useQuery({
+    queryKey: ['ladderHistory', user?.id],
+    enabled: !!user,
+    queryFn: () => repo.recentCompletedSets(user!.id, PROGRESSION_LADDERS.flatMap((l) => l.steps)),
+  });
+}
+
 export function useWorkouts() {
   const { user } = useAuth();
   const repo = useRepository();
@@ -1302,6 +1314,7 @@ function invalidateSets(qc: ReturnType<typeof useQueryClient>, userId: string | 
   qc.invalidateQueries({ queryKey: ['blockSets'] });
   qc.invalidateQueries({ queryKey: ['workouts', userId] });
   qc.invalidateQueries({ queryKey: ['exerciseHistory', userId] });
+  qc.invalidateQueries({ queryKey: ['ladderHistory', userId] });
 }
 
 export function useLogSet() {

@@ -1727,6 +1727,12 @@
    "confirm": "Speichern",
    "skip": "Überspringen",
    "saving": "…"
+  },
+  "ladder": {
+   "level": "Stufe {{current}}/{{total}}",
+   "easier": "↓ Leichter",
+   "harder": "Schwerer ↑",
+   "switchA11y": "Wechseln zu {{name}}"
   }
  },
  "sommeil": {

@@ -72,11 +72,13 @@ import {
   insertWorkoutWithBlocks as insertWorkoutWithBlocksDb,
   listBlocksForWorkout as listBlocksForWorkoutDb,
   listSetsForBlock as listSetsForBlockDb,
+  listCompletedSetsForExercises as listCompletedSetsForExercisesDb,
   updateBlockResult as updateBlockResultDb,
   updateSetLog,
   clearSetLog as clearSetLogDb,
   insertWorkoutSets,
   type WorkoutBlockRow,
+  type WorkoutSetRow,
   upsertImportedWorkouts,
   insertPlannedWorkout,
   listPlannedWorkouts as listPlannedWorkoutsDb,
@@ -235,6 +237,8 @@ export interface SetLogInput {
   /** Hyrox: the time a distance-target station took, measured by the runner's clock. */
   durationSec?: number;
   completedAt: string;
+  /** L'exercice réellement fait, s'il diffère du prévu (mode maison, variante d'échelle) — réécrit sur la série. */
+  exerciseId?: string;
 }
 
 /** A set appended to a live session — currently only the warm-up ramp. */
@@ -387,6 +391,8 @@ export interface DataRepository {
   completeBlock(userId: string, blockId: string, result: { completedRounds?: number; resultTimeSec?: number }): Promise<WorkoutBlock>;
   /** Record what was actually performed on one set. Never rewrites the planned values. */
   logSet(userId: string, setId: string, done: SetLogInput): Promise<void>;
+  /** Séries cochées sur ces exercices, les plus récentes d'abord (bornées). */
+  recentCompletedSets(userId: string, exerciseIds: string[]): Promise<SetEntry[]>;
   /** Undo a set's log — it goes back to "to do", restored to its planned values. */
   clearSetLog(userId: string, setId: string): Promise<void>;
   /** Append sets to an existing workout (warm-up ramp inserted from the runner). */
@@ -1068,6 +1074,56 @@ interface LoggedSetRow {
 }
 
 /** For each exercise, the sets of the most recent workout that contains it. */
+/** Une ligne workout_sets vers une série. */
+function rowToSetEntry(r: WorkoutSetRow): SetEntry {
+  return {
+    id: r.id,
+    workoutId: r.workout_id,
+    blockId: r.block_id ?? undefined,
+    exerciseId: r.exercise_id,
+    order: r.order,
+    reps: r.reps ?? undefined,
+    weightKg: r.weight_kg ?? undefined,
+    durationSec: r.duration_sec ?? undefined,
+    distanceM: r.distance_m ?? undefined,
+    restSec: r.rest_sec ?? undefined,
+    rpe: r.rpe ?? undefined,
+    supersetGroup: r.superset_group ?? undefined,
+    plannedReps: r.planned_reps ?? undefined,
+    plannedWeightKg: r.planned_weight_kg ?? undefined,
+    plannedDistanceM: r.planned_distance_m ?? undefined,
+    plannedDurationSec: r.planned_duration_sec ?? undefined,
+    rir: r.rir ?? undefined,
+    isWarmup: r.is_warmup ?? undefined,
+    completedAt: r.completed_at ?? undefined,
+    homeAlternativeExerciseId: r.home_alternative_exercise_id ?? undefined,
+  };
+}
+
+/** Une ligne du dépôt local vers une série — même forme que celle lue en base. */
+function localRowToSetEntry(r: LoggedSetRow): SetEntry {
+  return {
+    id: r.id ?? `${r.workoutId}-${r.blockId}-${r.order}`,
+    workoutId: r.workoutId,
+    blockId: r.blockId,
+    exerciseId: r.exerciseId,
+    order: r.order,
+    reps: r.reps ?? undefined,
+    weightKg: r.weightKg ?? undefined,
+    restSec: r.restSec ?? undefined,
+    supersetGroup: r.supersetGroup ?? undefined,
+    plannedReps: r.plannedReps ?? undefined,
+    plannedWeightKg: r.plannedWeightKg ?? undefined,
+    rir: r.rir ?? undefined,
+    isWarmup: r.isWarmup ?? undefined,
+    completedAt: r.completedAt ?? undefined,
+    distanceM: r.distanceM ?? undefined,
+    durationSec: r.durationSec ?? undefined,
+    plannedDistanceM: r.plannedDistanceM ?? undefined,
+    plannedDurationSec: r.plannedDurationSec ?? undefined,
+  };
+}
+
 function lastSessionByExercise(
   workoutDate: Map<string, string>,
   sets: LoggedSetRow[],
@@ -1520,26 +1576,16 @@ function createDemoRepository(): DataRepository {
       return rows
         .filter((r) => r.blockId === blockId)
         .sort((a, b) => a.order - b.order)
-        .map((r) => ({
-          id: r.id ?? `${r.workoutId}-${r.blockId}-${r.order}`,
-          workoutId: r.workoutId,
-          blockId: r.blockId,
-          exerciseId: r.exerciseId,
-          order: r.order,
-          reps: r.reps ?? undefined,
-          weightKg: r.weightKg ?? undefined,
-          restSec: r.restSec ?? undefined,
-          supersetGroup: r.supersetGroup ?? undefined,
-          plannedReps: r.plannedReps ?? undefined,
-          plannedWeightKg: r.plannedWeightKg ?? undefined,
-          rir: r.rir ?? undefined,
-          isWarmup: r.isWarmup ?? undefined,
-          completedAt: r.completedAt ?? undefined,
-          distanceM: r.distanceM ?? undefined,
-          durationSec: r.durationSec ?? undefined,
-          plannedDistanceM: r.plannedDistanceM ?? undefined,
-          plannedDurationSec: r.plannedDurationSec ?? undefined,
-        }));
+        .map(localRowToSetEntry);
+    },
+    async recentCompletedSets(userId, exerciseIds) {
+      const wanted = new Set(exerciseIds);
+      const rows = await readJson<LoggedSetRow & { date: string }>(setKey(userId));
+      return rows
+        .filter((r) => wanted.has(r.exerciseId) && r.completedAt)
+        .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
+        .slice(0, 300)
+        .map(localRowToSetEntry);
     },
     async completeBlock(userId, blockId, result) {
       const items = await readJson<WorkoutBlock>(blockKey(userId));
@@ -1563,6 +1609,7 @@ function createDemoRepository(): DataRepository {
           if (id !== setId && blockId !== setId) return r;
           return {
             ...r,
+            exerciseId: done.exerciseId ?? r.exerciseId,
             reps: done.reps ?? null,
             weightKg: done.weightKg ?? null,
             rir: done.rir ?? null,
@@ -3651,28 +3698,10 @@ function createSupabaseRepository(
     },
     async getBlockSets(_userId, blockId) {
       const rows = await listSetsForBlockDb(client, blockId);
-      return rows.map((r) => ({
-        id: r.id,
-        workoutId: r.workout_id,
-        blockId: r.block_id ?? undefined,
-        exerciseId: r.exercise_id,
-        order: r.order,
-        reps: r.reps ?? undefined,
-        weightKg: r.weight_kg ?? undefined,
-        durationSec: r.duration_sec ?? undefined,
-        distanceM: r.distance_m ?? undefined,
-        restSec: r.rest_sec ?? undefined,
-        rpe: r.rpe ?? undefined,
-        supersetGroup: r.superset_group ?? undefined,
-        plannedReps: r.planned_reps ?? undefined,
-        plannedWeightKg: r.planned_weight_kg ?? undefined,
-        plannedDistanceM: r.planned_distance_m ?? undefined,
-        plannedDurationSec: r.planned_duration_sec ?? undefined,
-        rir: r.rir ?? undefined,
-        isWarmup: r.is_warmup ?? undefined,
-        completedAt: r.completed_at ?? undefined,
-        homeAlternativeExerciseId: r.home_alternative_exercise_id ?? undefined,
-      }));
+      return rows.map(rowToSetEntry);
+    },
+    async recentCompletedSets(_userId, exerciseIds) {
+      return (await listCompletedSetsForExercisesDb(client, exerciseIds)).map(rowToSetEntry);
     },
     async logSet(_userId, setId, done) {
       await updateSetLog(client, setId, done);

@@ -1727,6 +1727,12 @@
    "confirm": "Enregistrer",
    "skip": "Passer",
    "saving": "…"
+  },
+  "ladder": {
+   "level": "Niveau {{current}}/{{total}}",
+   "easier": "↓ Plus facile",
+   "harder": "Plus dur ↑",
+   "switchA11y": "Passer à {{name}}"
   }
  },
  "sommeil": {

@@ -94,6 +94,8 @@ export function HyroxRunner({ block, sets, onFinished }: TimedRunnerProps): Reac
       setId: activeSet.id,
       workoutId: block.workoutId,
       done: {
+        // L'exercice réellement fait (mode maison) remplace le prévu.
+        exerciseId: activeSet.exerciseId,
         distanceM: isTimeMode ? (distanceDraft ? Number(distanceDraft) : undefined) : undefined,
         durationSec: isTimeMode ? undefined : resultSec,
         weightKg: weightDraft ? Number(weightDraft) : undefined,

@@ -5,7 +5,7 @@ import { Text, triggerHaptic, useTheme } from '@supotsu/ui';
 import { radii, spacing } from '@supotsu/design-system';
 import type { SetEntry } from '@supotsu/core';
 import { computePlates } from '@supotsu/engines';
-import { EXERCISE_LIBRARY } from '@supotsu/shared';
+import { EXERCISE_LIBRARY, adjacentVariant, stepOf } from '@supotsu/shared';
 import { EXERCISES } from '@/features/exercises/catalog';
 import { useAddSetsToWorkout, useCustomExercises, useExerciseHistory, useLogSet } from '@/lib/data/queries';
 import { usePreferences } from '@/lib/preferences';
@@ -19,6 +19,8 @@ export interface StrengthRunnerProps {
   sets: SetEntry[];
   /** Called once every set of the block is done. */
   onBlockFinished: () => void;
+  /** Passe l'exercice en cours à une autre variante de son échelle de progression. */
+  onChangeVariant?: (exerciseId: string) => void;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface StrengthRunnerProps {
  * saisit ce qu'on a réellement fait, et le prévu reste intact en base
  * (`planned_*` n'est jamais réécrit).
  */
-export function StrengthRunner({ workoutId, sets, onBlockFinished }: StrengthRunnerProps): React.JSX.Element {
+export function StrengthRunner({ workoutId, sets, onBlockFinished, onChangeVariant }: StrengthRunnerProps): React.JSX.Element {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { preferences } = usePreferences();
@@ -106,6 +108,8 @@ export function StrengthRunner({ workoutId, sets, onBlockFinished }: StrengthRun
       setId: activeSet.id,
       workoutId,
       done: {
+        // L'exercice réellement fait (variante, mode maison) remplace le prévu.
+        exerciseId: activeSet.exerciseId,
         reps: repsDraft ? Number(repsDraft) : undefined,
         weightKg: weightDraft ? Number(weightDraft) : undefined,
         rpe: preferences.effortMetric === 'rpe' ? effort : undefined,
@@ -290,6 +294,57 @@ export function StrengthRunner({ workoutId, sets, onBlockFinished }: StrengthRun
           {plates.perSide.map((pl) => (pl.count > 1 ? `${pl.plateKg} × ${pl.count}` : `${pl.plateKg}`)).join(' · ')}
         </Text>
       ) : null}
+      {onChangeVariant ? <VariantSwitch exerciseId={progress.activeExerciseId} exerciseName={exerciseName} onChange={onChangeVariant} /> : null}
     </RunnerFocus>
+  );
+}
+
+/**
+ * « ↓ Plus facile · Niveau 2/6 · Plus dur ↑ » sous la série en cours, pour un
+ * mouvement qui a une échelle de progression. Rien pour les autres.
+ */
+function VariantSwitch({
+  exerciseId,
+  exerciseName,
+  onChange,
+}: {
+  exerciseId: string;
+  exerciseName: (id: string) => string;
+  onChange: (exerciseId: string) => void;
+}): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const step = stepOf(exerciseId);
+  if (!step) return null;
+  const easier = adjacentVariant(exerciseId, -1);
+  const harder = adjacentVariant(exerciseId, 1);
+
+  // Style statique + View intérieure : le style-fonction de Pressable perd son
+  // style dans cette app.
+  const chip = (target: string | undefined, label: string): React.JSX.Element =>
+    target ? (
+      <Pressable
+        onPress={() => onChange(target)}
+        accessibilityRole="button"
+        accessibilityLabel={t('sport.ladder.switchA11y', { name: exerciseName(target) })}
+      >
+        <View style={{ paddingHorizontal: spacing[3], paddingVertical: spacing[1], borderRadius: radii.md, backgroundColor: colors.surfaceElevated }}>
+          <Text variant="caption">{label}</Text>
+        </View>
+      </Pressable>
+    ) : (
+      <View style={{ paddingHorizontal: spacing[3], paddingVertical: spacing[1], opacity: 0 }}>
+        <Text variant="caption">{label}</Text>
+      </View>
+    );
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2], marginTop: spacing[2] }}>
+      {chip(easier, t('sport.ladder.easier'))}
+      <Text variant="caption" color="textSubtle">
+        {t('sport.ladder.level', { current: step.index + 1, total: step.total })}
+      </Text>
+      {chip(harder, t('sport.ladder.harder'))}
+    </View>
   );
 }

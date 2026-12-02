@@ -97,6 +97,28 @@ export async function listSetsForBlock(client: SupotsuClient, blockId: string): 
   return data ?? [];
 }
 
+/**
+ * Séries réellement faites (cochées) sur ces exercices, les plus récentes
+ * d'abord. Bornée : un select non borné sur workout_sets bute en silence sur
+ * le plafond de 1000 lignes de PostgREST. RLS limite aux séances de l'appelant.
+ */
+export async function listCompletedSetsForExercises(
+  client: SupotsuClient,
+  exerciseIds: string[],
+  limit = 300,
+): Promise<WorkoutSetRow[]> {
+  if (exerciseIds.length === 0) return [];
+  const { data, error } = await client
+    .from('workout_sets')
+    .select('*')
+    .in('exercise_id', exerciseIds)
+    .not('completed_at', 'is', null)
+    .order('completed_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data ?? [];
+}
+
 /** Record a finished timed block's result (rounds completed / elapsed time). */
 export async function updateBlockResult(
   client: SupotsuClient,
@@ -368,6 +390,8 @@ export interface SetLogPatch {
   /** Hyrox: the time a distance-target station took, measured by the runner's clock. */
   durationSec?: number;
   completedAt: string;
+  /** L'exercice réellement fait, s'il diffère du prévu (mode maison, variante d'échelle). */
+  exerciseId?: string;
 }
 
 /** Record a performed set. RLS scopes the update to the owner through the parent workout. */
@@ -391,6 +415,7 @@ export async function updateSetLog(
       // untouched.
       ...(done.distanceM !== undefined ? { distance_m: done.distanceM } : {}),
       ...(done.durationSec !== undefined ? { duration_sec: done.durationSec } : {}),
+      ...(done.exerciseId !== undefined ? { exercise_id: done.exerciseId } : {}),
     })
     .eq('id', setId)
     .select('*')
