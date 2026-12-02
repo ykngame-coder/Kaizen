@@ -39,7 +39,7 @@ with
   ),
   push_exercises as (
     insert into public.user_session_exercises (session_id, block_id, exercise_id, "order", reps, duration_sec)
-    select b.session_id, b.block_id, s.exercise_id, (s.ord * 100) + gs - 1, s.reps, s.duration_sec
+    select b.session_id, b.block_id, s.exercise_id, (s.ord * 100) + gs - 1, s.reps::int, s.duration_sec::int
     from push_block b
     cross join push_spec s
     cross join lateral generate_series(1, s.sets) as gs
@@ -74,7 +74,7 @@ with
   ),
   legs_exercises as (
     insert into public.user_session_exercises (session_id, block_id, exercise_id, "order", reps, duration_sec)
-    select b.session_id, b.block_id, s.exercise_id, (s.ord * 100) + gs - 1, s.reps, s.duration_sec
+    select b.session_id, b.block_id, s.exercise_id, (s.ord * 100) + gs - 1, s.reps::int, s.duration_sec::int
     from legs_block b
     cross join legs_spec s
     cross join lateral generate_series(1, s.sets) as gs
@@ -108,7 +108,7 @@ with
   ),
   pull_exercises as (
     insert into public.user_session_exercises (session_id, block_id, exercise_id, "order", reps, duration_sec)
-    select b.session_id, b.block_id, s.exercise_id, (s.ord * 100) + gs - 1, s.reps, s.duration_sec
+    select b.session_id, b.block_id, s.exercise_id, (s.ord * 100) + gs - 1, s.reps::int, s.duration_sec::int
     from pull_block b
     cross join pull_spec s
     cross join lateral generate_series(1, s.sets) as gs
