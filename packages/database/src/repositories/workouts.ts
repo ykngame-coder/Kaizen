@@ -1,5 +1,6 @@
 import type { SupotsuClient } from '../client';
 import type { Database } from '../generated/database.types';
+import { fetchAllPages } from '../paginate';
 
 export type WorkoutRow = Database['public']['Tables']['workouts']['Row'];
 export type WorkoutInsertRow = Database['public']['Tables']['workouts']['Insert'];
@@ -193,12 +194,17 @@ export interface LoggedSet {
 
 /** All of the user's logged sets with reps/load, for progression suggestions. */
 export async function listLoggedSets(client: SupotsuClient, _userId: string): Promise<LoggedSet[]> {
-  // RLS scopes workout_sets to the caller's own workouts.
-  const { data, error } = await client
-    .from('workout_sets')
-    .select('workout_id, exercise_id, order, reps, weight_kg');
-  if (error) throw error;
-  return (data ?? []).map((r) => ({
+  // RLS scopes workout_sets to the caller's own workouts. Paginé : un seul
+  // select est tronqué en silence à 1000 lignes, que ce volume atteint vite
+  // (un programme de 8 semaines en pose déjà plusieurs centaines).
+  const data = await fetchAllPages((from, to) =>
+    client
+      .from('workout_sets')
+      .select('id, workout_id, exercise_id, order, reps, weight_kg')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return data.map((r) => ({
     workoutId: r.workout_id,
     exerciseId: r.exercise_id,
     order: r.order,
@@ -209,13 +215,18 @@ export async function listLoggedSets(client: SupotsuClient, _userId: string): Pr
 
 /** List the user's workouts, most recent first. */
 export async function listWorkouts(client: SupotsuClient, userId: string): Promise<WorkoutRow[]> {
-  const { data, error } = await client
-    .from('workouts')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-  return data ?? [];
+  // Paginé : les séances importées (Garmin, HealthKit) dépassent vite le
+  // plafond silencieux de 1000 lignes. `id` départage les created_at égaux,
+  // sans quoi deux pages pourraient se chevaucher.
+  return fetchAllPages((from, to) =>
+    client
+      .from('workouts')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 }
 
 /** Insert a single planned session (no sets yet); returns the created row. */

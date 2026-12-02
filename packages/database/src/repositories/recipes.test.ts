@@ -155,7 +155,7 @@ describe('insertRecipe', () => {
     );
     expect(out.recipe.name).toBe('Soupe');
     expect(out.ingredients).toHaveLength(1);
-    expect(tables.recipe_ingredients[0].recipe_id).toBe(out.recipe.id);
+    expect(tables.recipe_ingredients[0]!.recipe_id).toBe(out.recipe.id);
   });
 });
 

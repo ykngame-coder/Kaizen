@@ -1794,7 +1794,9 @@ function createDemoRepository(): DataRepository {
     },
     async lastSessionSetsByExercise(userId) {
       const rows = await readJson<LoggedSetRow & { date: string }>(setKey(userId));
-      const dates = new Map(rows.map((r) => [r.workoutId, r.date]));
+      const workouts = await readJson<Workout>(wkKey(userId));
+      const completedIds = new Set(workouts.filter((w) => w.status === 'completed').map((w) => w.id));
+      const dates = new Map(rows.filter((r) => completedIds.has(r.workoutId)).map((r) => [r.workoutId, r.date]));
       return lastSessionByExercise(dates, rows);
     },
     async listWellnessCheckins(userId) {
@@ -2814,7 +2816,11 @@ function createSupabaseRepository(
     },
     async lastSessionSetsByExercise(userId) {
       const workouts = await listWorkoutsDb(client, userId);
-      const dates = new Map(workouts.map((w) => [w.id, w.completed_at ?? w.created_at]));
+      // Séances terminées seulement : une séance planifiée (un programme en
+      // pose des semaines d'avance) n'est pas « la séance précédente ».
+      const dates = new Map(
+        workouts.filter((w) => w.status === 'completed' && w.completed_at).map((w) => [w.id, w.completed_at!]),
+      );
       const sets = await listLoggedSetsDb(client, userId);
       return lastSessionByExercise(dates, sets);
     },
