@@ -33,7 +33,7 @@ with
     values
       ('Pushups', 4, 12, null, 0),
       ('Dips_-_Triceps_Version', 3, 10, null, 1),
-      ('Handstand_Push-Ups', 3, 8, null, 2),
+      ('Handstand_Push-Ups', 3, 5, null, 2),
       ('Pushups_Close_and_Wide_Hand_Positions', 2, 12, null, 3),
       ('Plank', 3, null, 40, 4)
   ),
