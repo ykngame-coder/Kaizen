@@ -1732,7 +1732,16 @@
    "level": "Nivel {{current}}/{{total}}",
    "easier": "↓ Más fácil",
    "harder": "Más difícil ↑",
-   "switchA11y": "Cambiar a {{name}}"
+   "switchA11y": "Cambiar a {{name}}",
+   "suggestUp": "¿Listo para {{name}}?",
+   "suggestDown": "¿Volver a {{name}}?",
+   "accept": "Probar",
+   "dismiss": "Ahora no",
+   "rationale": {
+    "masteredReps": "{{sessions}} sesiones seguidas con {{sets}}×{{target}} completadas.",
+    "masteredSec": "{{sessions}} sesiones seguidas aguantando {{sets}}×{{target}} s.",
+    "struggling": "{{pct}} % del volumen previsto en las últimas {{sessions}} sesiones."
+   }
   }
  },
  "sommeil": {

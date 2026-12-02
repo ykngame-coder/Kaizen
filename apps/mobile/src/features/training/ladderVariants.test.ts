@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetEntry } from '@supotsu/core';
-import { applyLadderVariants, currentLadderLevels } from './ladderVariants';
+import { applyLadderVariants, currentLadderLevels, sessionsForExercise } from './ladderVariants';
 
 const set = (exerciseId: string, extra: Partial<SetEntry> = {}): SetEntry => ({
   id: `${exerciseId}-${extra.order ?? 0}`,
@@ -56,5 +56,22 @@ describe('applyLadderVariants', () => {
 
   it('ignores a target from another ladder', () => {
     expect(applyLadderVariants(plan, { 'push-up': 'Pullups' }, {})).toBe(plan);
+  });
+});
+
+describe('sessionsForExercise', () => {
+  it('groups completed sets by workout, most recent first, without the live one', () => {
+    const recent = [
+      set('Pushups', { workoutId: 'old', completedAt: '2026-11-20T10:00:00Z' }),
+      set('Pushups', { workoutId: 'new', completedAt: '2026-11-27T10:00:00Z' }),
+      set('Pushups', { workoutId: 'new', order: 1, completedAt: '2026-11-27T10:02:00Z' }),
+      set('Pushups', { workoutId: 'live', completedAt: '2026-12-02T10:00:00Z' }),
+      set('Pullups', { workoutId: 'new', completedAt: '2026-11-27T10:10:00Z' }),
+    ];
+    const sessions = sessionsForExercise(recent, 'Pushups', 'live');
+    expect(sessions.map((s) => [s[0]!.workoutId, s.length])).toEqual([
+      ['new', 2],
+      ['old', 1],
+    ]);
   });
 });

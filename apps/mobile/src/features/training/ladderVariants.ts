@@ -58,3 +58,20 @@ export function applyLadderVariants(
     return target ? { ...s, exerciseId: target } : s;
   });
 }
+
+/**
+ * Les séances passées sur cet exercice, la plus récente d'abord, chacune avec
+ * ses séries cochées — l'entrée de suggestVariantProgression. La séance en
+ * cours est exclue : on juge ce qui est acquis, pas ce qui se fait.
+ */
+export function sessionsForExercise(recentCompleted: SetEntry[], exerciseId: string, excludeWorkoutId: string): SetEntry[][] {
+  const byWorkout = new Map<string, SetEntry[]>();
+  for (const s of recentCompleted) {
+    if (s.exerciseId !== exerciseId || s.workoutId === excludeWorkoutId || !s.completedAt) continue;
+    const list = byWorkout.get(s.workoutId) ?? [];
+    list.push(s);
+    byWorkout.set(s.workoutId, list);
+  }
+  const latest = (list: SetEntry[]): string => list.reduce((m, s) => (s.completedAt! > m ? s.completedAt! : m), '');
+  return [...byWorkout.values()].sort((a, b) => latest(b).localeCompare(latest(a)));
+}

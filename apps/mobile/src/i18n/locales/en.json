@@ -1732,7 +1732,16 @@
    "level": "Level {{current}}/{{total}}",
    "easier": "↓ Easier",
    "harder": "Harder ↑",
-   "switchA11y": "Switch to {{name}}"
+   "switchA11y": "Switch to {{name}}",
+   "suggestUp": "Ready for {{name}}?",
+   "suggestDown": "Go back to {{name}}?",
+   "accept": "Try it",
+   "dismiss": "Not now",
+   "rationale": {
+    "masteredReps": "{{sessions}} sessions in a row at {{sets}}×{{target}} completed.",
+    "masteredSec": "{{sessions}} sessions in a row holding {{sets}}×{{target}} s.",
+    "struggling": "{{pct}}% of the planned volume over the last {{sessions}} sessions."
+   }
   }
  },
  "sommeil": {

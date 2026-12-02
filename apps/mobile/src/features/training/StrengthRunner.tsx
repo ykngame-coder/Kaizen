@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { Text, triggerHaptic, useTheme } from '@supotsu/ui';
 import { radii, spacing } from '@supotsu/design-system';
 import type { SetEntry } from '@supotsu/core';
-import { computePlates } from '@supotsu/engines';
+import { computePlates, suggestVariantProgression } from '@supotsu/engines';
 import { EXERCISE_LIBRARY, adjacentVariant, stepOf } from '@supotsu/shared';
 import { EXERCISES } from '@/features/exercises/catalog';
-import { useAddSetsToWorkout, useCustomExercises, useExerciseHistory, useLogSet } from '@/lib/data/queries';
+import { useAddSetsToWorkout, useCustomExercises, useExerciseHistory, useLadderHistory, useLogSet } from '@/lib/data/queries';
 import { usePreferences } from '@/lib/preferences';
 import { buildRunProgress, restRemainingSec, warmupProposal } from './runnerState';
 import { RunnerFocus } from './RunnerFocus';
+import { sessionsForExercise } from './ladderVariants';
+import { variantRationaleKey } from './progressionText';
 
 const EFFORT_VALUES = [7, 8, 9, 10];
 
@@ -154,6 +156,22 @@ export function StrengthRunner({ workoutId, sets, onBlockFinished, onChangeVaria
     });
   };
 
+  // Suggestion de cran, proposée au début d'un mouvement seulement, jamais
+  // imposée : « Pas maintenant » la range jusqu'au prochain mouvement.
+  const { data: ladderHistory = [] } = useLadderHistory();
+  const [dismissedSuggestion, setDismissedSuggestion] = useState<string | undefined>(undefined);
+  const variantSuggestion = useMemo(() => {
+    const exerciseId = progress.activeExerciseId;
+    if (!onChangeVariant || !exerciseId || progress.activeSetIndexInExercise !== 0) return undefined;
+    if (dismissedSuggestion === exerciseId || !stepOf(exerciseId)) return undefined;
+    const suggestion = suggestVariantProgression({
+      sessions: sessionsForExercise(ladderHistory, exerciseId, workoutId),
+      harderExerciseId: adjacentVariant(exerciseId, 1),
+      easierExerciseId: adjacentVariant(exerciseId, -1),
+    });
+    return suggestion.action === 'hold' ? undefined : suggestion;
+  }, [onChangeVariant, progress.activeExerciseId, progress.activeSetIndexInExercise, dismissedSuggestion, ladderHistory, workoutId]);
+
   const plates = useMemo(() => {
     const weight = weightDraft ? Number(weightDraft) : activeSet?.weightKg;
     if (!weight || !Number.isFinite(weight)) return undefined;
@@ -293,6 +311,31 @@ export function StrengthRunner({ workoutId, sets, onBlockFinished, onChangeVaria
         <Text variant="caption" color="textSubtle" style={{ textAlign: 'center' }}>
           {plates.perSide.map((pl) => (pl.count > 1 ? `${pl.plateKg} × ${pl.count}` : `${pl.plateKg}`)).join(' · ')}
         </Text>
+      ) : null}
+      {variantSuggestion?.nextExerciseId && onChangeVariant ? (
+        <View style={{ marginTop: spacing[3], padding: spacing[3], borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, gap: spacing[2] }}>
+          <Text variant="body" style={{ fontWeight: '700' }}>
+            {t(variantSuggestion.action === 'level_up' ? 'sport.ladder.suggestUp' : 'sport.ladder.suggestDown', {
+              name: exerciseName(variantSuggestion.nextExerciseId),
+            })}
+          </Text>
+          {(() => {
+            const r = variantRationaleKey(variantSuggestion.rationale);
+            return r ? <Text variant="caption" color="textMuted">{t(r.key, r.params)}</Text> : null;
+          })()}
+          <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+            <Pressable onPress={() => setDismissedSuggestion(progress.activeExerciseId)} accessibilityRole="button">
+              <View style={{ paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radii.md, backgroundColor: colors.surfaceElevated }}>
+                <Text variant="caption">{t('sport.ladder.dismiss')}</Text>
+              </View>
+            </Pressable>
+            <Pressable onPress={() => onChangeVariant(variantSuggestion.nextExerciseId!)} accessibilityRole="button">
+              <View style={{ paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radii.md, backgroundColor: colors.primary }}>
+                <Text variant="caption" style={{ color: colors.background }}>{t('sport.ladder.accept')}</Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
       ) : null}
       {onChangeVariant ? <VariantSwitch exerciseId={progress.activeExerciseId} exerciseName={exerciseName} onChange={onChangeVariant} /> : null}
     </RunnerFocus>
