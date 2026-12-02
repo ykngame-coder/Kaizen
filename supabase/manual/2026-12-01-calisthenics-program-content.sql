@@ -31,7 +31,7 @@ with
   ),
   push_spec (exercise_id, sets, reps, duration_sec, ord) as (
     values
-      ('Pushups', 4, 12, null, 0),
+      ('Pushups', 4, 12, null::int, 0),
       ('Dips_-_Triceps_Version', 3, 10, null, 1),
       ('Handstand_Push-Ups', 3, 5, null, 2),
       ('Pushups_Close_and_Wide_Hand_Positions', 2, 12, null, 3),
@@ -65,7 +65,7 @@ with
   ),
   legs_spec (exercise_id, sets, reps, duration_sec, ord) as (
     values
-      ('Bodyweight_Squat', 4, 20, null, 0),
+      ('Bodyweight_Squat', 4, 20, null::int, 0),
       ('Bodyweight_Walking_Lunge', 3, 12, null, 1),
       ('Butt_Lift_Bridge', 3, 15, null, 2),
       ('Standing_Calf_Raises', 3, 20, null, 3),
@@ -100,7 +100,7 @@ with
   ),
   pull_spec (exercise_id, sets, reps, duration_sec, ord) as (
     values
-      ('Pullups', 4, 8, null, 0),
+      ('Pullups', 4, 8, null::int, 0),
       ('Inverted_Row', 3, 12, null, 1),
       ('Chin-Up', 3, 8, null, 2),
       ('Scapular_Pull-Up', 2, 10, null, 3),
